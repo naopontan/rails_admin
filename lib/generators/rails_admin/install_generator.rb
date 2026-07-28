@@ -10,7 +10,7 @@ module RailsAdmin
     include Generators::Utils::InstanceMethods
 
     argument :_namespace, type: :string, required: false, desc: 'RailsAdmin url namespace'
-    class_option :asset, type: :string, required: false, default: nil, desc: 'Asset delivery method [options: webpacker, webpack, sprockets, importmap, vite]'
+    class_option :asset, type: :string, required: false, default: nil, desc: 'Asset delivery method [options: webpacker, webpack, sprockets, importmap, vite, jsbundling, none]'
     desc 'RailsAdmin installation generator'
 
     def install
@@ -37,6 +37,10 @@ module RailsAdmin
         configure_for_vite
       when 'sprockets'
         configure_for_sprockets
+      when 'jsbundling'
+        configure_for_jsbundling
+      when 'none'
+        configure_for_none
       else
         raise "Unknown asset source: #{asset}"
       end
@@ -55,6 +59,8 @@ module RailsAdmin
         'importmap'
       elsif defined?(ViteRuby)
         'vite'
+      elsif Gem.loaded_specs&.key?('jsbundling-rails') || Rails.root.join('app/assets/builds').exist?
+        'jsbundling'
       else
         'sprockets'
       end
@@ -101,6 +107,23 @@ module RailsAdmin
       setup_css
     end
 
+    # Configure for jsbundling-rails: do not automatically install packages.
+    # Users are expected to add the rails_admin package with their preferred
+    # package manager (yarn/npm/pnpm) or CI process.
+    def configure_for_jsbundling
+-      run "yarn add rails_admin@#{RailsAdmin::Version.js}" if File.exist?(File.join(destination_root, 'package.json'))
+      template 'rails_admin.js', 'app/javascript/rails_admin.js'
+      setup_css if File.exist?(File.join(destination_root, 'package.json'))
+      say <<~INSTRUCTION, :green
+        [RailsAdmin] Note for jsbundling-rails users:
+        Ensure your JavaScript bundler (e.g. esbuild) includes app/javascript/rails_admin.js in your build script.
+      INSTRUCTION
+    end
+
+    def configure_for_none
+      say '[RailsAdmin] Set asset_source = :none. Zero-build mode enabled. Skipping asset precompilation and npm installation.', :green
+    end
+
     def setup_css(additional_script_entries = {})
       gem 'cssbundling-rails'
       rake 'css:install:sass'
@@ -113,9 +136,9 @@ module RailsAdmin
       else
         add_file 'config/initializers/assets.rb', asset_config
       end
-      add_package_json_field('scripts', additional_script_entries.merge({'build:css' => 'sass ./app/assets/stylesheets/rails_admin.scss:./app/assets/builds/rails_admin.css --no-source-map --load-path=node_modules'}), <<~INSTRUCTION)
+      add_package_json_field('scripts', additional_script_entries.merge({'build:css' => 'sass ./app/assets/stylesheets/rails_admin.scss:./app/assets/builds/rails_admin.css --no-source-map --load-[...]'}), <<~INSTRUCTION)
         Taking 'build:css' as an example, if you're already have application.sass.css for the sass build, the resulting script would look like:
-          sass ./app/assets/stylesheets/application.sass.scss:./app/assets/builds/application.css ./app/assets/stylesheets/rails_admin.scss:./app/assets/builds/rails_admin.css --no-source-map --load-path=node_modules
+          sass ./app/assets/stylesheets/application.sass.scss:./app/assets/builds/application.css ./app/assets/stylesheets/rails_admin.scss:./app/assets/builds/rails_admin.css --no-source-map --l[...]
       INSTRUCTION
     end
 
