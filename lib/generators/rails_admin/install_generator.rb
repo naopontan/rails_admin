@@ -10,7 +10,7 @@ module RailsAdmin
     include Generators::Utils::InstanceMethods
 
     argument :_namespace, type: :string, required: false, desc: 'RailsAdmin url namespace'
-    class_option :asset, type: :string, required: false, default: nil, desc: 'Asset delivery method [options: webpacker, webpack, sprockets, importmap, vite]'
+    class_option :asset, type: :string, required: false, default: nil, desc: 'Asset delivery method [options: webpacker, webpack, sprockets, importmap, vite, jsbundling, none]'
     desc 'RailsAdmin installation generator'
 
     def install
@@ -37,6 +37,10 @@ module RailsAdmin
         configure_for_vite
       when 'sprockets'
         configure_for_sprockets
+      when 'jsbundling'
+        configure_for_jsbundling
+      when 'none'
+        configure_for_none
       else
         raise "Unknown asset source: #{asset}"
       end
@@ -55,6 +59,8 @@ module RailsAdmin
         'importmap'
       elsif defined?(ViteRuby)
         'vite'
+      elsif defined?(Jsbundling) || Rails.root.join('app/assets/builds').exist?
+        'jsbundling'
       else
         'sprockets'
       end
@@ -99,6 +105,20 @@ module RailsAdmin
       require_relative 'importmap_formatter'
       add_file 'config/importmap.rails_admin.rb', ImportmapFormatter.new.format
       setup_css
+    end
+
+    def configure_for_jsbundling
+      run "yarn add rails_admin@#{RailsAdmin::Version.js}" if File.exist?(File.join(destination_root, 'package.json'))
+      template 'rails_admin.js', 'app/javascript/rails_admin.js'
+      setup_css if File.exist?(File.join(destination_root, 'package.json'))
+      say <<~INSTRUCTION, :green
+        [RailsAdmin] Note for jsbundling-rails users:
+        Ensure your JavaScript bundler (e.g. esbuild) includes app/javascript/rails_admin.js in your build script.
+      INSTRUCTION
+    end
+
+    def configure_for_none
+      say '[RailsAdmin] Set asset_source = :none. Zero-build mode enabled. Skipping asset precompilation and npm installation.', :green
     end
 
     def setup_css(additional_script_entries = {})

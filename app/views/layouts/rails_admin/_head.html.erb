@@ -15,9 +15,11 @@
   <% end %>
 <% when :vite %>
   <%= vite_javascript_tag "rails_admin", defer: true, data: {'turbo-track': 'reload'} %>
-<% when :webpack %>
+<% when :webpack, :jsbundling %>
   <%= stylesheet_link_tag "rails_admin.css", media: :all, data: {'turbo-track': 'reload'} %>
   <%= javascript_include_tag "rails_admin.js", defer: true, data: {'turbo-track': 'reload'} %>
+<% when :none %>
+  <%# Zero-build / No-asset mode: no JS/CSS bundle tags %>
 <% when :importmap %>
   <%= stylesheet_link_tag "rails_admin.css", media: :all, data: {'turbo-track': 'reload'} %>
   <%= javascript_inline_importmap_tag(RailsAdmin::Engine.importmap.to_json(resolver: self)) %>

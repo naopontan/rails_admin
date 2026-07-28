@@ -99,6 +99,12 @@ RSpec.describe RailsAdmin::InstallGenerator, type: :generator do
           file 'package.json' do
             contains 'sass'
           end
+        when :jsbundling
+          file 'app/javascript/rails_admin.js' do
+            contains 'import "rails_admin/src/rails_admin/base"'
+          end
+        when :none
+          # no assets generated
         end
       end,
     )
